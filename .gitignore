@@ -18,3 +18,8 @@ data/*.jsonl
 data/run.csv
 
 # docs/ figures are committed on purpose: the README links to them.
+
+# vision step 11
+vision/.venv/
+vision/calib/images/
+vision/calib/synth/
