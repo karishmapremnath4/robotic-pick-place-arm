@@ -14,12 +14,12 @@ FW_SRC := src/drivers/imu.cpp src/drivers/encoder.cpp src/drivers/can_node.cpp \
 # Simulation. The test bench: host only, never cross compiled.
 SIM_SRC := src/sim/arm_dynamics.cpp src/sim/motor.cpp src/sim/plant.cpp \
            src/sim/kinematics.cpp src/sim/trajectory.cpp src/sim/world.cpp \
-           src/sim/sensor_board.cpp
+           src/sim/sensor_board.cpp src/sim/vision_model.cpp
 
 SRC := $(FW_SRC) $(SIM_SRC)
 OBJ := $(SRC:src/%.cpp=$(BUILD)/%.o)
 
-APPS := $(BUILD)/ppa $(BUILD)/record $(BUILD)/plant_check $(BUILD)/sensor_check $(BUILD)/ctrl_check $(BUILD)/est_check $(BUILD)/fault_check $(BUILD)/task_check $(BUILD)/survey_check $(BUILD)/plan_check
+APPS := $(BUILD)/ppa $(BUILD)/record $(BUILD)/plant_check $(BUILD)/sensor_check $(BUILD)/ctrl_check $(BUILD)/est_check $(BUILD)/fault_check $(BUILD)/task_check $(BUILD)/survey_check $(BUILD)/plan_check $(BUILD)/vision_check
 
 all: $(APPS)
 
@@ -61,8 +61,11 @@ $(BUILD)/survey_check: $(OBJ) $(BUILD)/survey_check.o
 $(BUILD)/plan_check: $(OBJ) $(BUILD)/plan_check.o
 	$(CXX) $(CXXFLAGS) $^ -o $@
 
+$(BUILD)/vision_check: $(OBJ) $(BUILD)/vision_check.o
+	$(CXX) $(CXXFLAGS) $^ -o $@
+
 CHECKS := plant_check sensor_check ctrl_check est_check fault_check \
-          task_check survey_check plan_check
+          task_check survey_check plan_check vision_check
 
 # Run every check suite and summarise. Non zero exit if anything failed.
 test: $(addprefix $(BUILD)/,$(CHECKS))

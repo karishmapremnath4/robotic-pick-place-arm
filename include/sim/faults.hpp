@@ -44,6 +44,14 @@ struct Faults {
     bool laser_dropouts{false};   // intermittent missing returns
     bool laser_silent{false};     // stopped transmitting entirely
 
+    // --- CAN, smart camera -------------------------------------------------
+    // A vision sensor fails by degrees rather than all at once, which is what
+    // makes it worth modelling separately from a bus that simply goes quiet.
+    bool cam_silent{false};        // no frames at all
+    float cam_exposure{1.0f};      // 1.0 nominal; below darkens, above washes out
+    float cam_blur_px{0.0f};       // motion blur, in pixels of edge smear
+    float cam_occlusion_frac{0.0f};  // 0 to 1 of the scene hidden from the lens
+
     void clear() { *this = Faults{}; }
 };
 

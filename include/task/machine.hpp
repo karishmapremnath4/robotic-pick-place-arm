@@ -101,6 +101,8 @@ public:
     const SensorHealth& health() const { return health_; }
     const SafetySupervisor& safety() const { return safety_; }
     const World& world() const { return world_; }
+    // Non const, so a check can arrange the scene before running.
+    World& world() { return world_; }
     const Ekf& ekf() const { return ekf_; }
 
     double time_s() const { return static_cast<double>(clk_.now_us()) * 1e-6; }

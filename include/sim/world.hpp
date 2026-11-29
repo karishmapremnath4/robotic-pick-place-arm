@@ -137,6 +137,17 @@ public:
     int held_box() const { return held_; }
 
     const Box& box(int i) const { return boxes_[i]; }
+
+    // Reposition a box for a scene under test. The default layout is fixed
+    // in the constructor, which cannot express every arrangement worth
+    // checking: in particular two boxes of the same height pushed together,
+    // which is the case the laser sweep is known to merge.
+    void place_box(int i, double x, double half_w, double half_h) {
+        if (i < 0 || i >= kMaxBoxes) return;
+        boxes_[i].x = x;
+        boxes_[i].half_w = half_w;
+        boxes_[i].half_h = half_h;
+    }
     int box_count() const { return box_count_; }
     const CellLayout& layout() const { return layout_; }
     const arm::ArmParams& bare_arm() const { return bare_; }

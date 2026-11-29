@@ -71,6 +71,10 @@ shows a smooth line and proves nothing.
 | drive current limit | never exceeded 6.000 A | `ctrl_check` |
 | anti windup | 9 ms to react, against 766 ms with it disabled | `ctrl_check` |
 | object location by laser sweep | 1 mm centres, 1.9 mm heights | `survey_check` |
+| object location by camera | 0.24 mm centres on a clean frame | `vision_check` |
+| two same height boxes, touching | laser merges them into one 100 mm object; camera separates them | `vision_check` |
+| camera under 6 px of motion blur | centres degrade to 1.33 mm | `vision_check` |
+| camera a third occluded | 15.5 mm centre error, against a 12 mm grab tolerance | `vision_check` |
 | configuration space map | 3892 of 9216 poses blocked, 0.3 ms to build | `plan_check`, host timing |
 | false fault alarms | 0 over 7493 control cycles of hard step moves | `fault_check` |
 
@@ -300,11 +304,17 @@ header says so.
 - **The planner's grid is coarse.** 3.75 degrees per cell, about 30 mm at the
   tool. It plans traverses; the final approach is the force guided descent,
   which is accurate to a fraction of a millimetre.
-- **Perception is range based, not vision.** A laser sweep and a height
-  profile. No camera, no image processing.
-- **One dimensional profiles merge adjacent objects** unless their heights
-  differ. Handled by splitting runs at height steps, which works here and
-  would not for two boxes of the same height pushed together.
+- **The camera is a device model, not a frame grabber.** The image processing
+  in `vision/` runs on real photographs and the intrinsics come from a real
+  calibration, but the camera inside the simulation reports edges rather than
+  pixels, the way an industrial smart camera reports results over a fieldbus.
+  It does not render a scene.
+- **One camera gives no height.** Looking down measures position in the plane
+  and nothing about how tall a box is. The laser still owns height, which is
+  why both are kept rather than one replacing the other.
+- **A partially occluded object is found but mislocated.** Measured at 15.5 mm
+  against a 12 mm grab tolerance, so the cell can see that something is there
+  and still not be able to pick it on vision alone.
 - **The filter is conservative after retuning.** Mean innovations sit below
   the measurement dimension, which means no false alarms and reduced
   sensitivity to a small slow drift. That trade was made deliberately and the
