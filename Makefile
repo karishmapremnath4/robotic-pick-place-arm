@@ -69,15 +69,23 @@ CHECKS := plant_check sensor_check ctrl_check est_check fault_check \
 
 # Run every check suite and summarise. Non zero exit if anything failed.
 test: $(addprefix $(BUILD)/,$(CHECKS))
-	@fail=0; total=0; \
+	@fail=0; total=0; failed=""; \
 	for t in $(CHECKS); do \
-	  n=$$(./$(BUILD)/$$t 2>&1 | grep -cE '^  .* (PASS|FAIL) '); \
-	  if ./$(BUILD)/$$t > /dev/null 2>&1; then r="ok  "; else r="FAIL"; fail=1; fi; \
+	  ./$(BUILD)/$$t > $(BUILD)/$$t.log 2>&1; rc=$$?; \
+	  n=$$(grep -cE '^  .* (PASS|FAIL) ' $(BUILD)/$$t.log); \
+	  if [ $$rc -eq 0 ]; then r="ok  "; \
+	  else r="FAIL"; fail=1; failed="$$failed $$t"; fi; \
 	  total=$$((total+n)); \
 	  printf "  %-14s %s  %3s checks\n" "$$t" "$$r" "$$n"; \
 	done; \
 	echo; printf "  %d checks total\n" "$$total"; \
-	if [ $$fail -ne 0 ]; then echo "  SUITES FAILED"; exit 1; fi; \
+	if [ $$fail -ne 0 ]; then \
+	  for t in $$failed; do \
+	    echo; echo "  --- $$t ---"; \
+	    grep -iE 'fail|expect|got|want|mismatch' $(BUILD)/$$t.log \
+	      | head -25 | sed 's/^/  /'; \
+	  done; \
+	  echo; echo "  SUITES FAILED"; exit 1; fi; \
 	echo "  all suites pass"
 
 # Figures from the last recorded run.
