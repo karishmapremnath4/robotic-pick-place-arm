@@ -67,7 +67,11 @@
   <div>
     <div class="panel">
       <h2>The cell</h2>
-      <canvas id="scene"></canvas>
+      <div id="cellwrap" style="position:relative;height:380px">
+        <canvas id="scene"></canvas>
+        <canvas id="scene3d" style="display:none;position:absolute;inset:0;
+          width:100%;height:380px;border-radius:8px"></canvas>
+      </div>
       <div class="legend">
         <span><span class="sw" style="background:#cfd6e0"></span>arm, true</span>
         <span><span class="sw" style="background:#6aa9ff"></span>arm, estimated</span>
@@ -381,7 +385,7 @@ function show(i){
 
   document.getElementById('clock').textContent = fr.t.toFixed(2)+' s';
   drawCspace(fr);
-  drawScene(fr);
+  if (window.__ppa3d) window.__ppa3d.update(fr); else drawScene(fr);
 }
 
 /* ---------- playback ---------- */
@@ -419,5 +423,202 @@ function tick(now){
 
 resize(); show(0);
 </script>
+
+<script type="importmap">
+{ "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+// Lit WebGL view of the cell. If this fails to load for any reason the page
+// falls back to the hand written canvas renderer above, which is why that one
+// is kept rather than deleted.
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+const canvas = document.getElementById("scene3d");
+const flat = document.getElementById("scene");
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x151922);
+{
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+}
+
+// The arm works in the x-y plane with y up, which is the convention the rest
+// of this file and the firmware use. Keeping it means the frame data needs no
+// translation on the way in.
+const camera = new THREE.PerspectiveCamera(38, 2, 0.01, 50);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.minDistance = 0.25;
+controls.maxDistance = 2.0;
+controls.target.set(0.19, -0.02, 0);
+camera.position.set(0.04, 0.30, 0.70);
+controls.update();
+
+scene.add(new THREE.HemisphereLight(0x9fb8d4, 0x0d1118, 0.5));
+const key = new THREE.DirectionalLight(0xfff1e0, 2.1);
+key.position.set(0.35, 0.9, 0.7);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.bias = -0.0005;
+key.shadow.normalBias = 0.006;
+Object.assign(key.shadow.camera,
+  { left: -0.7, right: 0.7, top: 0.7, bottom: -0.7, near: 0.05, far: 3 });
+scene.add(key);
+const rim = new THREE.DirectionalLight(0x7fb0ff, 0.8);
+rim.position.set(-0.5, 0.3, -0.6);
+scene.add(rim);
+
+const MAT = {
+  table: new THREE.MeshStandardMaterial({ color: 0x3f4654, roughness: 0.75, metalness: 0.15 }),
+  base:  new THREE.MeshStandardMaterial({ color: 0x2f3540, roughness: 0.5, metalness: 0.5 }),
+  link:  new THREE.MeshStandardMaterial({ color: 0xc9d2de, roughness: 0.3, metalness: 0.8 }),
+  ghost: new THREE.MeshStandardMaterial({ color: 0x6aa9ff, roughness: 0.4, metalness: 0.1,
+           transparent: true, opacity: 0.35, depthWrite: false }),
+  box:   new THREE.MeshStandardMaterial({ color: 0xb98b4a, roughness: 0.72, metalness: 0.05 }),
+  held:  new THREE.MeshStandardMaterial({ color: 0xe0a85c, roughness: 0.6, metalness: 0.1,
+           emissive: 0x6b4512, emissiveIntensity: 0.6 }),
+};
+
+// floor and base
+{
+  const t = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.012, 0.22), MAT.table);
+  t.position.set(0.25, TABLE - 0.006, 0);
+  t.receiveShadow = true; t.castShadow = true;
+  scene.add(t);
+  const b = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.06), MAT.base);
+  b.position.set(0, -0.025, 0);
+  b.castShadow = true; b.receiveShadow = true;
+  scene.add(b);
+  const grid = new THREE.GridHelper(1.6, 32, 0x39414f, 0x242b35);
+  grid.position.y = TABLE - 0.013;
+  grid.material.transparent = true; grid.material.opacity = 0.5;
+  scene.add(grid);
+}
+
+// A link drawn as a capsule between two points in the plane.
+function makeLink(mat, halfThick) {
+  const m = new THREE.Mesh(
+    new THREE.CapsuleGeometry(halfThick, 1.0, 6, 14), mat);
+  m.castShadow = true;
+  scene.add(m);
+  return m;
+}
+function placeLink(m, x0, y0, x1, y1) {
+  const dx = x1 - x0, dy = y1 - y0;
+  const len = Math.hypot(dx, dy);
+  m.position.set((x0 + x1) / 2, (y0 + y1) / 2, 0);
+  // CapsuleGeometry runs along +y, so rotate from +y to the link direction.
+  m.rotation.z = Math.atan2(dy, dx) - Math.PI / 2;
+  m.scale.set(1, Math.max(len, 1e-4), 1);
+}
+
+const trueUpper = makeLink(MAT.link, 0.011);
+const trueFore  = makeLink(MAT.link, 0.009);
+const estUpper  = makeLink(MAT.ghost, 0.011);
+const estFore   = makeLink(MAT.ghost, 0.009);
+
+const tool = new THREE.Mesh(new THREE.SphereGeometry(0.012, 20, 16),
+  new THREE.MeshStandardMaterial({ color: 0xeef2f7, roughness: 0.3, metalness: 0.4 }));
+tool.castShadow = true;
+scene.add(tool);
+const toolEst = new THREE.Mesh(new THREE.SphereGeometry(0.009, 16, 12),
+  new THREE.MeshBasicMaterial({ color: 0x6aa9ff, transparent: true, opacity: 0.7 }));
+scene.add(toolEst);
+
+const beam = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.0012, 0.0012, 1.0, 8),
+  new THREE.MeshBasicMaterial({ color: 0xff6b6b, toneMapped: false }));
+scene.add(beam);
+const spot = new THREE.Mesh(new THREE.SphereGeometry(0.0035, 12, 10),
+  new THREE.MeshBasicMaterial({ color: 0xff6b6b, toneMapped: false }));
+scene.add(spot);
+
+const boxes = [];
+function boxAt(i) {
+  while (boxes.length <= i) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.05), MAT.box);
+    m.castShadow = true; m.receiveShadow = true;
+    scene.add(m);
+    boxes.push(m);
+  }
+  return boxes[i];
+}
+
+function fk(q1, q2) {
+  const ex = L1 * Math.cos(q1), ey = L1 * Math.sin(q1);
+  return { ex, ey,
+           tx: ex + L2 * Math.cos(q1 + q2), ty: ey + L2 * Math.sin(q1 + q2) };
+}
+
+let current = null;
+window.__ppa3d = { update(fr) { current = fr; } };
+
+function apply(fr) {
+  const t = fk(fr.q[0], fr.q[1]);
+  placeLink(trueUpper, 0, 0, t.ex, t.ey);
+  placeLink(trueFore, t.ex, t.ey, t.tx, t.ty);
+  tool.position.set(t.tx, t.ty, 0);
+
+  const e = fk(fr.e[0], fr.e[1]);
+  placeLink(estUpper, 0, 0, e.ex, e.ey);
+  placeLink(estFore, e.ex, e.ey, e.tx, e.ty);
+  toolEst.position.set(e.tx, e.ty, 0);
+
+  for (let i = 0; i < boxes.length; ++i) boxes[i].visible = false;
+  fr.boxes.forEach((b, i) => {
+    const m = boxAt(i);
+    m.visible = true;
+    m.position.set(b[0], b[1], 0);
+    m.material = b[2] ? MAT.held : MAT.box;
+  });
+
+  const show = fr.laser > 0.0001;
+  beam.visible = spot.visible = show;
+  if (show) {
+    const bx = t.tx + 0.030;
+    beam.position.set(bx, t.ty - fr.laser / 2, 0);
+    beam.scale.set(1, fr.laser, 1);
+    spot.position.set(bx, t.ty - fr.laser, 0);
+  }
+}
+
+function resize3d() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  const dpr = renderer.getPixelRatio();
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+}
+
+function loop() {
+  if (current) apply(current);
+  resize3d();
+  controls.update();
+  renderer.render(scene, camera);
+  requestAnimationFrame(loop);
+}
+
+// Only hand over once something has actually rendered.
+flat.style.display = "none";
+canvas.style.display = "block";
+loop();
+</script>
+
 </body>
 </html>
