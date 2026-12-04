@@ -8,7 +8,7 @@ FW_SRC := src/drivers/imu.cpp src/drivers/encoder.cpp src/drivers/can_node.cpp \
           src/drivers/laser.cpp \
           src/est/ekf.cpp src/diag/sensor_health.cpp src/diag/safety.cpp \
           src/task/sequence.cpp src/task/machine.cpp \
-          src/task/survey.cpp src/task/planner.cpp \
+          src/task/survey.cpp src/task/planner.cpp src/task/fusion.cpp \
           src/rtos/scheduler.cpp
 
 # Simulation. The test bench: host only, never cross compiled.
@@ -64,8 +64,11 @@ $(BUILD)/plan_check: $(OBJ) $(BUILD)/plan_check.o
 $(BUILD)/vision_check: $(OBJ) $(BUILD)/vision_check.o
 	$(CXX) $(CXXFLAGS) $^ -o $@
 
+$(BUILD)/fusion_check: $(OBJ) $(BUILD)/fusion_check.o
+	$(CXX) $(CXXFLAGS) $^ -o $@
+
 CHECKS := plant_check sensor_check ctrl_check est_check fault_check \
-          task_check survey_check plan_check vision_check
+          task_check survey_check plan_check vision_check fusion_check
 
 # Run every check suite and summarise. Non zero exit if anything failed.
 test: $(addprefix $(BUILD)/,$(CHECKS))

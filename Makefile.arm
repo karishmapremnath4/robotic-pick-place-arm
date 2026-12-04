@@ -49,7 +49,7 @@ LDFLAGS := $(CPU) -T target/stm32f407/stm32f407.ld \
 FW_CXX := src/drivers/imu.cpp src/drivers/encoder.cpp src/drivers/can_node.cpp \
           src/drivers/laser.cpp src/rtos/scheduler.cpp src/est/ekf.cpp \
           src/diag/sensor_health.cpp src/diag/safety.cpp \
-          src/task/sequence.cpp src/task/survey.cpp src/task/planner.cpp \
+          src/task/sequence.cpp src/task/survey.cpp src/task/planner.cpp src/task/fusion.cpp \
           target/stm32f407/buses.cpp target/stm32f407/main.cpp
 FW_C   := target/stm32f407/startup.c target/stm32f407/system.c
 

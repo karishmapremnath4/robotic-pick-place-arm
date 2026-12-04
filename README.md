@@ -75,6 +75,11 @@ shows a smooth line and proves nothing.
 | two same height boxes, touching | laser merges them into one 100 mm object; camera separates them | `vision_check` |
 | camera under 6 px of motion blur | centres degrade to 1.33 mm | `vision_check` |
 | camera a third occluded | 15.5 mm centre error, against a 12 mm grab tolerance | `vision_check` |
+| laser centre error, measured | 0.817 mm RMS over 120 objects | `fusion_check` |
+| camera centre error, measured | 0.107 mm RMS, 7.7x better in x | `fusion_check` |
+| laser and camera fused | **0.105 mm**, better than either alone | `fusion_check` |
+| camera blinded | falls back to the laser, every object keeps a height | `fusion_check` |
+| laser silent | camera still locates everything, and reports it has no height | `fusion_check` |
 | configuration space map | 3892 of 9216 poses blocked, 0.3 ms to build | `plan_check`, host timing |
 | false fault alarms | 0 over 7493 control cycles of hard step moves | `fault_check` |
 
@@ -316,6 +321,13 @@ header says so.
 - **One camera gives no height.** Looking down measures position in the plane
   and nothing about how tall a box is. The laser still owns height, which is
   why both are kept rather than one replacing the other.
+- **Fusing them barely improves accuracy, and that is not the point.** The
+  camera is 7.7 times better in x, so combining the two moves the centre
+  estimate from 0.107 mm to 0.105 mm. The reason to carry both is that the
+  laser owns height, the camera owns separation, and they fail for unrelated
+  reasons: blind the camera and the cell runs on the laser with every height
+  intact; silence the laser and the camera still finds everything but
+  correctly reports that it has no height to descend on.
 - **A partially occluded object is found but mislocated.** Measured at 15.5 mm
   against a 12 mm grab tolerance, so the cell can see that something is there
   and still not be able to pick it on vision alone.
