@@ -140,6 +140,21 @@ bool Planner::plan(float from_q1, float from_q2, float to_q1, float to_q2,
     // is nowhere to arrive.
     if (out->goal_blocked) return false;
 
+    // A diagonal step moves between two cells that touch only at a corner.
+    // Checking just the destination lets the path squeeze through that
+    // corner, between two blocked cells or past the edge of one, and the
+    // straight line the arm actually travels then passes through forbidden
+    // space even though both endpoints are legal poses. So a diagonal is
+    // allowed only when both orthogonal neighbours are free as well.
+    const auto cell_free = [this](int i, int j) {
+        const int c = ((i + kGridN) % kGridN) * kGridN + ((j + kGridN) % kGridN);
+        return ((blocked_[c >> 5] >> (c & 31)) & 1u) == 0u;
+    };
+    const auto step_ok = [&cell_free](int ci, int cj, int di, int dj) {
+        if (di == 0 || dj == 0) return true;
+        return cell_free(ci + di, cj) && cell_free(ci, cj + dj);
+    };
+
     for (int i = 0; i < kGridCells; ++i) dist_[i] = kUnreached;
 
     // Breadth first from the GOAL, giving a distance field over the whole
@@ -175,6 +190,7 @@ bool Planner::plan(float from_q1, float from_q2, float to_q1, float to_q2,
                 const int n = ni * kGridN + nj;
                 if (dist_[n] != kUnreached) continue;
                 if ((blocked_[n >> 5] >> (n & 31)) & 1u) continue;
+                if (!step_ok(ci, cj, di, dj)) continue;
                 dist_[n] = d;
                 queue_[tail++] = static_cast<u16>(n);
             }
@@ -202,6 +218,7 @@ bool Planner::plan(float from_q1, float from_q2, float to_q1, float to_q2,
                 const int nj = (cj + dj + kGridN) % kGridN;
                 const int n = ni * kGridN + nj;
                 if (dist_[n] == kUnreached) continue;
+                if (!step_ok(ci, cj, di, dj)) continue;
                 if (dist_[n] < best_d) { best_d = dist_[n]; best = n; }
             }
         }
