@@ -86,7 +86,17 @@ report: $(TARGET)
 	@echo
 	@echo "  no dynamic allocation"
 	@if $(NM) $(TARGET) | grep -qE ' (T|t) (malloc|_malloc_r|calloc|realloc)$$'; then \
-	  echo "    FAIL: an allocator was linked in"; exit 1; \
+	  echo "    FAIL: an allocator was linked in"; \
+	  echo; \
+	  echo "    the linker map says it was pulled in to satisfy:"; \
+	  sed -n '/Archive member included/,/^Discarded input sections/p' \
+	    $(BUILD)/ppa100.map | grep -iA1 'malloc\|calloc' | head -20 \
+	    | sed 's/^/      /'; \
+	  echo; \
+	  echo "    and these symbols reference it:"; \
+	  $(NM) --undefined-only $(OBJ) 2>/dev/null \
+	    | grep -iE 'malloc|calloc|_Znw|_Zna' | head -10 | sed 's/^/      /'; \
+	  exit 1; \
 	else echo "    confirmed: no allocator in the image"; fi
 	@echo
 	@echo "  what the linker kept, and what it dropped"
