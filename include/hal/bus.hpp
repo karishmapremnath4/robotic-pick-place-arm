@@ -6,6 +6,15 @@
 // simulated bus can be told to start NACKing, or to freeze its data.
 //
 // Nothing here allocates.
+//
+// Every destructor below is protected and non-virtual, not public and
+// virtual. Nothing is ever deleted through one of these interfaces: each
+// implementation is a static object with program lifetime, and the linker
+// script defines no heap to delete into. A virtual destructor would still
+// emit a deleting destructor into every vtable, and that references
+// operator delete, which pulls in libstdc++'s deallocation operators and
+// then newlib's malloc. The Cortex-M4 build asserts that no allocator is
+// present in the image, and a virtual destructor here is enough to fail it.
 #pragma once
 
 #include "types.hpp"
@@ -14,18 +23,22 @@ namespace ppa {
 
 class I2cBus {
 public:
-    virtual ~I2cBus() = default;
     // Write one register on a 7 bit device address.
     virtual Status write_reg(u8 addr, u8 reg, u8 value) = 0;
     // Burst read starting at reg. Auto increment is assumed.
     virtual Status read_regs(u8 addr, u8 reg, u8* dst, u8 len) = 0;
+
+protected:
+    ~I2cBus() = default;
 };
 
 class SpiBus {
 public:
-    virtual ~SpiBus() = default;
     // Full duplex transfer. The device is selected for the whole transfer.
     virtual Status transfer(const u8* tx, u8* rx, u8 len) = 0;
+
+protected:
+    ~SpiBus() = default;
 };
 
 struct CanFrame {
@@ -36,10 +49,12 @@ struct CanFrame {
 
 class CanBus {
 public:
-    virtual ~CanBus() = default;
     virtual Status send(const CanFrame& frame) = 0;
     // Returns false when the receive queue is empty. Never blocks.
     virtual bool receive(CanFrame* out) = 0;
+
+protected:
+    ~CanBus() = default;
 };
 
 // Asynchronous serial port.
@@ -55,18 +70,22 @@ public:
 // driver and the reason it is worth writing one.
 class UartBus {
 public:
-    virtual ~UartBus() = default;
     // Copies up to len bytes out of the receive buffer. Returns how many were
     // actually available. Never blocks, and zero is a normal answer.
     virtual u8 read(u8* dst, u8 len) = 0;
     virtual Status write(const u8* src, u8 len) = 0;
+
+protected:
+    ~UartBus() = default;
 };
 
 // Monotonic microsecond clock, used for scheduling and for timing the tasks.
 class Clock {
 public:
-    virtual ~Clock() = default;
     virtual TimeUs now_us() const = 0;
+
+protected:
+    ~Clock() = default;
 };
 
 }  // namespace ppa
