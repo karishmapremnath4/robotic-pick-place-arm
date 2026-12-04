@@ -304,11 +304,15 @@ header says so.
 - **The planner's grid is coarse.** 3.75 degrees per cell, about 30 mm at the
   tool. It plans traverses; the final approach is the force guided descent,
   which is accurate to a fraction of a millimetre.
-- **The camera is a device model, not a frame grabber.** The image processing
-  in `vision/` runs on real photographs and the intrinsics come from a real
-  calibration, but the camera inside the simulation reports edges rather than
-  pixels, the way an industrial smart camera reports results over a fieldbus.
-  It does not render a scene.
+- **The camera is a device model, not a frame grabber.** The camera inside the
+  simulation reports edges rather than pixels, the way an industrial smart
+  camera reports results over a fieldbus. It does not render a scene.
+- **The intrinsics come from synthetic images, not a real camera.** The
+  calibration pipeline in `vision/` is real OpenCV and it is validated against
+  a camera whose true parameters are known, which is the only way to tell a
+  calibration bug from a lens. But the 22 images it has been run on were
+  generated, so `vision/results/intrinsics_synth.json` describes a camera that
+  does not exist. Nothing in this repository has yet seen a real photograph.
 - **One camera gives no height.** Looking down measures position in the plane
   and nothing about how tall a box is. The laser still owns height, which is
   why both are kept rather than one replacing the other.

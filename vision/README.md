@@ -3,7 +3,9 @@
 Steps 11 to 15 of the project. The plan and the reasoning are in
 [docs/VISION_PLAN.md](../docs/VISION_PLAN.md).
 
-The image processing here runs on real photographs. The arm is still
+The image processing here is real OpenCV, and it is built to run on real
+photographs. It has not yet: the only images in `calib/` are synthetic, and
+`results/intrinsics_synth.json` is named for that reason. The arm is still
 simulated, as it is everywhere else in this project.
 
 ## Setup

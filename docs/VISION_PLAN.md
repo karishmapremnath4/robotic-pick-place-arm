@@ -122,7 +122,9 @@ having both.
 
 ## What this adds that the project does not have
 
-    real sensor data        first input in the project that is not simulated
+    real sensor data        first input in the project that is not
+                            simulated. NOT YET DONE: the calibration has
+                            only been run on synthetic images so far.
     camera calibration      intrinsics, distortion, reprojection error
     pose estimation         PnP, rotation representations, the planar ambiguity
     hand eye calibration    camera frame to robot frame
